@@ -503,6 +503,7 @@ private fun CarteSuggestion(
 }
 
 /** Chips de filtre par état, avec compteurs. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BarreFiltres(vm: SeanceViewModel, filtre: EtatQuestion?, surFiltre: (EtatQuestion?) -> Unit) {
     Row(

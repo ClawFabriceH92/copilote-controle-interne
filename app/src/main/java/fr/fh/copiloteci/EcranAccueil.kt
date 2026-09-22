@@ -387,6 +387,7 @@ fun EcranAccueil(
 }
 
 /** Réglages du cabinet : sensibilité de la détection, préférence hors ligne du moteur vocal. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DialogueReglages(onFermer: () -> Unit) {
     val context = LocalContext.current
