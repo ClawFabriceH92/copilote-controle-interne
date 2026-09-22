@@ -34,6 +34,9 @@ jobs:
           python3 docs/verifier_trames.py
           python3 tools/export_trames.py
 
+      - name: Tests unitaires
+        run: ./gradlew testDebugUnitTest --no-daemon --console=plain
+
       - name: Compilation (debug)
         run: ./gradlew assembleDebug --no-daemon --console=plain
 

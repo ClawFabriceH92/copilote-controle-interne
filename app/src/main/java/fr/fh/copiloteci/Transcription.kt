@@ -14,15 +14,19 @@ import android.util.Log
  *
  * Le module whisper.cpp local arrivera en version suivante ; l'application
  * fonctionne sans lui (les segments peuvent aussi être saisis à la main).
+ *
+ * [onErreur] reçoit les erreurs durables (micro refusé, réseau, moteur) pour le
+ * bandeau d'état de la séance, et une chaîne vide quand l'écoute repart.
  */
 class Transcription(
     private val context: Context,
-    private val onSegment: (String, Boolean) -> Unit
+    private val prefererHorsLigne: Boolean = false,
+    private val onSegment: (String, Boolean) -> Unit,
+    private val onErreur: (String) -> Unit = {}
 ) : RecognitionListener {
 
     private var recognizer: SpeechRecognizer? = null
     private var actif = false
-    private var derniereErreur = ""
 
     val disponible: Boolean get() = SpeechRecognizer.isRecognitionAvailable(context)
 
@@ -53,20 +57,24 @@ class Transcription(
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                if (prefererHorsLigne) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
             recognizer?.startListening(intent)
         }.onFailure { e ->
-            dernierErreur("démarrage impossible : ${e.message}")
+            signalerErreur("démarrage impossible : ${e.message}")
             actif = false
         }
     }
 
-    private fun dernierErreur(message: String) {
-        derniereErreur = message
+    private fun signalerErreur(message: String) {
         Log.w("CopiloteCI", "transcription : $message")
+        onErreur(message)
     }
 
-    override fun onReadyForSpeech(params: Bundle?) {}
+    override fun onReadyForSpeech(params: Bundle?) {
+        onErreur("")
+    }
+
     override fun onBeginningOfSpeech() {}
     override fun onRmsChanged(rmsdB: Float) {}
     override fun onBufferReceived(buffer: ByteArray?) {}
@@ -82,7 +90,7 @@ class Transcription(
             else -> "erreur $error"
         }
         if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            dernierErreur(message)
+            signalerErreur(message)
         }
         relancer()
     }

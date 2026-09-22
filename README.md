@@ -22,16 +22,17 @@ est cliquable et rejoue une séance simulée.
 
 ## Principes
 
-- **L'humain garde la main.** L'application propose (question évoquée), le collaborateur valide (« répondue », « sans objet »). Toute détection est réversible et tracée.
-- **Tout reste sur l'appareil.** Audio, transcription et compte rendu sont écrits dans le stockage privé de l'application. Aucun serveur, aucun compte, aucune télémétrie.
-- **Traçabilité.** Chaque question porte l'heure, la citation exacte, le niveau de confiance et l'origine (auto ou manuel).
+- **L'humain garde la main.** L'application propose (question évoquée), le collaborateur valide (« répondue », « sans objet »). Toute détection est réversible et tracée : chaque passage automatique en « évoquée » est signalé (vibration + message) avec un bouton **Annuler**.
+- **Tout reste sur l'appareil.** Audio, transcription et compte rendu sont écrits dans le stockage privé de l'application. Aucun serveur, aucun compte, aucune télémétrie — et **pas de permission Internet** dans le manifeste (SPEC §7).
+- **Traçabilité.** Chaque question porte l'heure, la citation exacte, le niveau de confiance et l'origine (auto ou manuel). L'empreinte SHA-256 de l'audio conservé figure dans l'en-tête du compte rendu.
+- **Rien ne se perd.** La séance est journalisée au fil de l'eau dans un fichier local : après un crash ou une batterie vide, l'accueil propose de **reprendre la séance interrompue** ; les séances passées restent consultables dans l'**historique**.
 
 ## Écrans
 
-- **Préparation** : dossier client, participants, choix du questionnaire.
-- **Séance** : progression, question suggérée avec relance, deux onglets (questions / transcription), marquage en un tap, notes, actions, marqueur de fin de séance.
-- **Revue** : questions non traitées, sujets à creuser, actions, génération du compte rendu (PDF + markdown) et partage.
-- **Fin de séance** : l'application demande quoi faire de l'enregistrement audio — conserver ou effacer immédiatement.
+- **Préparation** : dossier client (avec rappel des derniers dossiers), participants pré-remplis depuis la trame, choix du questionnaire, **import d'une trame JSON** du cabinet sans republier l'application, réglages (sensibilité de la détection, reconnaissance vocale hors ligne), reprise de séance interrompue, historique des séances.
+- **Séance** : bandeau d'état (à l'écoute / en pause / erreur), progression, question suggérée avec relance (un tap l'amène dans la liste, « Suivante » l'écarte), filtres par état, sections repliables, glisser une carte à droite = répondue / à gauche = sans objet, notes, actions (qui / quoi / quand), vraie pause (audio + transcription + chrono ensemble), écran maintenu allumé, capture protégée par un service de premier plan. Sur tablette ou en paysage large : questionnaire et transcription côte à côte.
+- **Revue** : questions non traitées, sujets à creuser, actions, génération du compte rendu (PDF paginé + markdown, audio conservé joint) et partage ; retour en séance possible tant qu'on n'a pas enchaîné.
+- **Fin de séance** : confirmation avant d'arrêter la capture, puis choix du sort de l'audio — conserver (le fichier est alors intouchable) ou effacer immédiatement.
 
 ## Questionnaires embarqués
 
@@ -53,6 +54,7 @@ La trame de prise de connaissance suit la démarche de la **NEP-315** (prise de 
 ```bash
 python3 docs/verifier_trames.py      # structure, identifiants, mots-clés, doublons, longueur des questions
 python3 tools/export_trames.py       # YAML → assets JSON de l'application
+./gradlew testDebugUnitTest          # tests unitaires du moteur d'appariement
 ```
 
 ## Compilation
@@ -67,9 +69,10 @@ L'APK de production est publié dans les [releases](../../releases).
 
 ## Feuille de route
 
-- **v1.1** : moteur de transcription locale whisper.cpp (comme `transcripto-stream`) en remplacement du moteur système, pour un fonctionnement entièrement hors ligne.
-- **v1.2** : deuxième niveau d'appariement (embeddings locaux) pour détecter une réponse formulée sans les mots-clés de la trame, et arbitrage par un modèle local.
-- **v1.3** : trames ventes, stocks et immobilisations ; reprise d'une séance interrompue ; historique des séances par dossier.
+- **v1.1 (cette version)** : reprise de séance interrompue et historique ; import de trames JSON ; vraie pause ; service de premier plan et écran allumé ; annulation des détections ; filtres, sections repliables et gestes ; deux volets sur tablette ; fenêtre de contexte et appariement par frontière de mots ; rapport horodaté avec empreinte SHA-256 de l'audio et PDF paginé ; réglages (seuil de détection, STT hors ligne) ; suppression de la permission Internet.
+- **v1.2** : moteur de transcription locale whisper.cpp (comme `transcripto-stream`) en remplacement du moteur système, pour un fonctionnement entièrement hors ligne.
+- **v1.3** : deuxième niveau d'appariement (embeddings locaux) pour détecter une réponse formulée sans les mots-clés de la trame, et arbitrage par un modèle local.
+- **v1.4** : trames ventes, stocks et immobilisations ; écoute d'un passage audio depuis une citation.
 - **v2** : distribution des trames depuis le cabinet, sans republier l'application.
 
 ## Licence

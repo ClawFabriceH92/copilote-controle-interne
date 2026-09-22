@@ -12,6 +12,8 @@ class Enregistreur(private val context: Context) {
     private var fichier: File? = null
 
     val enCours: Boolean get() = recorder != null
+    var enPause: Boolean = false
+        private set
 
     fun demarrer(nomBase: String): File? {
         if (recorder != null) return fichier
@@ -30,6 +32,7 @@ class Enregistreur(private val context: Context) {
             r.start()
             recorder = r
             fichier = cible
+            enPause = false
             cible
         }.getOrElse { e ->
             android.util.Log.w("CopiloteCI", "enregistrement impossible : ${e.message}")
@@ -39,17 +42,39 @@ class Enregistreur(private val context: Context) {
         }
     }
 
+    /** Suspend la capture sans clore le fichier (bouton pause de la séance). */
+    fun pause() {
+        val r = recorder ?: return
+        if (enPause) return
+        runCatching { r.pause() }.onSuccess { enPause = true }
+    }
+
+    fun reprendre() {
+        val r = recorder ?: return
+        if (!enPause) return
+        runCatching { r.resume() }.onSuccess { enPause = false }
+    }
+
     fun arreter(): File? {
         val r = recorder ?: return fichier
         runCatching { r.stop() }
         runCatching { r.release() }
         recorder = null
+        enPause = false
         return fichier
     }
 
+    /**
+     * Détache le fichier courant : après « Conserver », l'enregistrement n'est
+     * plus supprimable par l'application (il reste attaché au dossier).
+     */
+    fun liberer() {
+        fichier = null
+    }
+
     fun supprimer(): Boolean {
+        arreter()
         val f = fichier ?: return false
-        recorder = null
         fichier = null
         return f.delete()
     }

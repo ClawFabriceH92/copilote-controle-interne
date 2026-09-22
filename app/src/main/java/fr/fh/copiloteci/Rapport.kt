@@ -7,6 +7,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -18,6 +19,8 @@ object Rapport {
     private const val HAUTEUR = 842
     private const val MARGE = 42f
     private const val LIGNE = 13.5f
+    private const val BLEU_CNCC = 0xFF004787.toInt()
+    private const val GRIS_PIED = 0xFF6B7280.toInt()
 
     fun texte(vm: SeanceViewModel): String {
         val trame = vm.trame ?: return ""
@@ -31,6 +34,9 @@ object Rapport {
         sb.appendLine("- Date : $date · durée : ${formatDuree(vm.secondes)}")
         sb.appendLine("- Participants : ${vm.participants.ifBlank { "non renseignés" }}")
         sb.appendLine("- Avancement : ${vm.traitees()} / ${vm.total()} questions traitées")
+        audiosConserves(vm).forEach { f ->
+            empreinteSha256(f)?.let { sb.appendLine("- Audio conservé : ${f.name} (SHA-256 : $it)") }
+        }
         sb.appendLine()
         sb.appendLine("## Questionnaire et réponses")
         sb.appendLine()
@@ -77,7 +83,13 @@ object Rapport {
 
         sb.appendLine("## Actions à suivre")
         if (vm.actions.isEmpty()) sb.appendLine("- aucune")
-        vm.actions.forEach { sb.appendLine("- ${it.intitule} (${it.questionId})") }
+        vm.actions.forEach { a ->
+            val details = listOfNotNull(
+                a.responsable.ifBlank { null }?.let { "responsable : $it" },
+                a.echeance.ifBlank { null }?.let { "échéance : $it" }
+            ).joinToString(" · ")
+            sb.appendLine("- ${a.intitule} (${a.questionId})${if (details.isBlank()) "" else " — $details"}")
+        }
         sb.appendLine()
 
         sb.appendLine("## Transcription")
@@ -89,11 +101,29 @@ object Rapport {
         return sb.toString()
     }
 
+    /** Audios de la séance encore présents sur l'appareil (donc conservés). */
+    fun audiosConserves(vm: SeanceViewModel): List<File> =
+        vm.audios.map { File(it) }.filter { it.exists() }
+
+    /** Empreinte d'intégrité de l'audio conservé, reprise dans l'en-tête du rapport. */
+    fun empreinteSha256(fichier: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        fichier.inputStream().use { flux ->
+            val tampon = ByteArray(64 * 1024)
+            while (true) {
+                val n = flux.read(tampon)
+                if (n <= 0) break
+                digest.update(tampon, 0, n)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
     fun formatDuree(secondes: Int): String =
         "%dh%02d".format(secondes / 3600, (secondes % 3600) / 60)
 
     fun nomFichier(vm: SeanceViewModel): String {
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
+        val date = SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.FRANCE).format(Date())
         val dossier = vm.dossier.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
         return "compte-rendu-${dossier.ifBlank { "seance" }}-$date"
     }
@@ -105,18 +135,24 @@ object Rapport {
         return fichier
     }
 
-    fun ecrirePdf(context: Context, nomBase: String, contenu: String): File {
+    fun ecrirePdf(context: Context, nomBase: String, contenu: String, piedDePage: String): File {
         val repertoire = File(context.filesDir, "rapports").apply { mkdirs() }
         val fichier = File(repertoire, "$nomBase.pdf")
         val document = PdfDocument()
-        val titre = Paint().apply { textSize = 11f; isFakeBoldText = true }
+        val titre = Paint().apply { textSize = 11f; isFakeBoldText = true; color = BLEU_CNCC }
         val corps = Paint().apply { textSize = 9f }
+        val pied = Paint().apply { textSize = 7f; color = GRIS_PIED }
         var page = document.startPage(PdfDocument.PageInfo.Builder(LARGEUR, HAUTEUR, 1).create())
         var y = MARGE
         var numeroPage = 1
 
-        fun nouvellePage() {
+        fun finaliserPage() {
+            page.canvas.drawText("$piedDePage — page $numeroPage", MARGE, HAUTEUR - 18f, pied)
             document.finishPage(page)
+        }
+
+        fun nouvellePage() {
+            finaliserPage()
             numeroPage += 1
             page = document.startPage(PdfDocument.PageInfo.Builder(LARGEUR, HAUTEUR, numeroPage).create())
             y = MARGE
@@ -143,7 +179,7 @@ object Rapport {
             }
             if (y > HAUTEUR - MARGE) nouvellePage()
         }
-        document.finishPage(page)
+        finaliserPage()
         fichier.outputStream().use { document.writeTo(it) }
         document.close()
         return fichier
@@ -154,8 +190,14 @@ object Rapport {
 
     fun partager(context: Context, sujet: String, fichiers: List<File>) {
         val uris = fichiers.map { uri(context, it) }
+        val extensions = fichiers.map { it.extension }.distinct()
         val intention = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = if (fichiers.any { it.extension == "pdf" }) "application/pdf" else "text/plain"
+            type = when {
+                extensions.size > 1 -> "*/*"
+                extensions.firstOrNull() == "pdf" -> "application/pdf"
+                extensions.firstOrNull() == "m4a" -> "audio/mp4"
+                else -> "text/plain"
+            }
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             putExtra(Intent.EXTRA_SUBJECT, sujet)
             putExtra(Intent.EXTRA_TEXT, sujet)

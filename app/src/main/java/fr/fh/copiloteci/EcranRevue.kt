@@ -1,6 +1,5 @@
 package fr.fh.copiloteci
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,18 +29,24 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun EcranRevue(
     vm: SeanceViewModel,
-    cheminAudio: String?,
+    onReprendre: (() -> Unit)?,
     onExporter: () -> Unit,
     onNouvelleSeance: () -> Unit
 ) {
     val trame = vm.trame ?: return
     val reste = vm.resteAPoser()
     val creuser = vm.ecarts()
+    val audios = Rapport.audiosConserves(vm)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Revue de séance", fontWeight = FontWeight.SemiBold) },
+                title = {
+                    Text(
+                        if (vm.modeArchive) "Séance archivée" else "Revue de séance",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
@@ -73,16 +78,28 @@ fun EcranRevue(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
-                        if (cheminAudio != null) {
+                        audios.forEach { audio ->
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Enregistrement audio : ${cheminAudio.substringAfterLast('/')}",
+                                "Enregistrement audio conservé : ${audio.name}",
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
+                if (onReprendre != null) {
+                    OutlinedButton(onClick = onReprendre, modifier = Modifier.fillMaxWidth()) {
+                        Text("Reprendre la séance")
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "La capture repart dans un nouveau fichier audio ; questions, notes et transcription continuent.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
             }
 
             item {
@@ -108,7 +125,11 @@ fun EcranRevue(
                 item { TexteVide("Aucune action notée pendant la séance.") }
             }
             items(vm.actions) { a ->
-                LigneRevue(a.questionId, a.intitule, "", MaterialTheme.colorScheme.primary)
+                val details = listOfNotNull(
+                    a.responsable.ifBlank { null }?.let { "responsable : $it" },
+                    a.echeance.ifBlank { null }?.let { "échéance : $it" }
+                ).joinToString(" · ")
+                LigneRevue(a.questionId, a.intitule, details, MaterialTheme.colorScheme.primary)
             }
 
             item {
@@ -119,13 +140,14 @@ fun EcranRevue(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Le compte rendu reprend chaque question avec la citation qui l'a validée, " +
-                        "les questions non traitées, les actions et la transcription complète.",
+                        "les questions non traitées, les actions et la transcription complète." +
+                        if (audios.isNotEmpty()) " L'audio conservé est joint au partage, avec son empreinte SHA-256." else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = onNouvelleSeance, modifier = Modifier.fillMaxWidth()) {
-                    Text("Nouvelle séance")
+                    Text(if (vm.modeArchive) "Fermer et revenir à l'accueil" else "Nouvelle séance")
                 }
                 Spacer(Modifier.height(30.dp))
             }
@@ -168,7 +190,6 @@ private fun LigneRevue(id: String, texte: String, detail: String, couleur: Color
                 fontWeight = FontWeight.Bold,
                 color = couleur
             )
-            Spacer(Modifier.height(0.dp))
             Column(Modifier.padding(start = 10.dp)) {
                 Text(texte, style = MaterialTheme.typography.bodyMedium)
                 if (detail.isNotBlank()) {

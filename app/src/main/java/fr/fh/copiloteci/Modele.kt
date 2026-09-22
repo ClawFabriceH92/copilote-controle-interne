@@ -54,5 +54,7 @@ data class Segment(
 
 data class ActionSuivre(
     val intitule: String,
-    val questionId: String
+    val questionId: String,
+    val responsable: String = "",
+    val echeance: String = ""
 )
