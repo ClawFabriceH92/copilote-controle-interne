@@ -188,6 +188,7 @@ private fun Application() {
                 // « Conserver » doit réellement conserver : le fichier n'est supprimé que si
                 // l'utilisateur a explicitement choisi « Effacer ».
                 if (conserverAudio != true) enregistreur.supprimer()
+                enregistreur.oublier()
                 transcription?.arreter()
                 transcription = null
                 vm.reinitialiser()

@@ -88,5 +88,15 @@ class Enregistreur(private val context: Context) {
         return f.delete()
     }
 
+    /**
+     * Détache le fichier courant sans le supprimer : indispensable entre deux séances
+     * pour qu'un ancien enregistrement conservé ne soit ni ré-indexé ni effacé par erreur.
+     */
+    fun oublier() {
+        arreter()
+        fichier = null
+        suspendu = false
+    }
+
     fun chemin(): File? = fichier
 }
