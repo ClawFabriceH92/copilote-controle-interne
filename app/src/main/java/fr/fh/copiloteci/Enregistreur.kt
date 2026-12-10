@@ -10,8 +10,10 @@ class Enregistreur(private val context: Context) {
 
     private var recorder: MediaRecorder? = null
     private var fichier: File? = null
+    private var suspendu = false
 
     val enCours: Boolean get() = recorder != null
+    val enPause: Boolean get() = suspendu
 
     fun demarrer(nomBase: String): File? {
         if (recorder != null) return fichier
@@ -30,6 +32,7 @@ class Enregistreur(private val context: Context) {
             r.start()
             recorder = r
             fichier = cible
+            suspendu = false
             cible
         }.getOrElse { e ->
             android.util.Log.w("CopiloteCI", "enregistrement impossible : ${e.message}")
@@ -39,17 +42,48 @@ class Enregistreur(private val context: Context) {
         }
     }
 
+    /** Suspend réellement la capture : le fichier cesse de grossir et le micro est relâché. */
+    fun suspendre(): Boolean {
+        val r = recorder ?: return false
+        if (suspendu) return true
+        return runCatching {
+            r.pause()
+            suspendu = true
+            true
+        }.getOrElse { e ->
+            android.util.Log.w("CopiloteCI", "suspension impossible : ${e.message}")
+            false
+        }
+    }
+
+    /** Reprend la capture dans le même fichier, sans décaler les horodatages. */
+    fun reprendre(): Boolean {
+        val r = recorder ?: return false
+        if (!suspendu) return true
+        return runCatching {
+            r.resume()
+            suspendu = false
+            true
+        }.getOrElse { e ->
+            android.util.Log.w("CopiloteCI", "reprise impossible : ${e.message}")
+            false
+        }
+    }
+
     fun arreter(): File? {
         val r = recorder ?: return fichier
         runCatching { r.stop() }
         runCatching { r.release() }
         recorder = null
+        suspendu = false
         return fichier
     }
 
     fun supprimer(): Boolean {
+        // Ne jamais libérer un MediaRecorder actif sans l'arrêter : le descripteur
+        // continuerait d'écrire dans un fichier supprimé.
+        arreter()
         val f = fichier ?: return false
-        recorder = null
         fichier = null
         return f.delete()
     }

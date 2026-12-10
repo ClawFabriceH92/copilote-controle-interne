@@ -62,6 +62,7 @@ fun EcranSeance(
     vm: SeanceViewModel,
     transcriptionDisponible: Boolean,
     onBasculerMicro: () -> Unit,
+    onBasculerCapture: () -> Unit,
     onSegmentManuel: (String) -> Unit,
     onTerminer: () -> Unit
 ) {
@@ -95,7 +96,7 @@ fun EcranSeance(
                             tint = Color.White
                         )
                     }
-                    IconButton(onClick = { vm.basculerEnregistrement() }) {
+                    IconButton(onClick = onBasculerCapture, enabled = vm.audioDisponible) {
                         Icon(
                             if (vm.enregistrement) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = if (vm.enregistrement) "Suspendre" else "Reprendre",
@@ -148,6 +149,22 @@ fun EcranSeance(
                         .fillMaxWidth()
                         .height(8.dp)
                 )
+                vm.erreurAudio?.let { message ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                vm.erreurTranscription?.let { message ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
 
                 val suggeree = vm.questionSuggeree()
@@ -269,8 +286,10 @@ fun EcranSeance(
                     if (!transcriptionDisponible) {
                         item {
                             Text(
-                                "Transcription vocale indisponible sur cet appareil : " +
-                                    "saisis les échanges à la main, la détection des questions fonctionne pareil.",
+                                "Transcription vocale hors ligne indisponible sur cet appareil " +
+                                    "(Android 12 ou plus avec un moteur de reconnaissance local requis). " +
+                                    "Saisis les échanges à la main, la détection des questions fonctionne pareil. " +
+                                    "Aucune parole n'est envoyée à un service distant.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 10.dp)
