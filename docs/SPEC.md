@@ -27,7 +27,7 @@ L'application transforme le questionnaire en **assistant de séance** : elle éc
 
 - Utilisateur : collaborateur junior (ou stagiaire) du cabinet, seul devant le client ou en interne.
 - Matériel : smartphone ou tablette Android, écouteurs éventuels ; séance de 30 à 90 minutes.
-- Contrainte forte : secret professionnel → traitement local, chiffrement au repos, aucune dépendance cloud par défaut.
+- Contrainte forte : secret professionnel → traitement local, stockage privé de l'application (`allowBackup=false`, aucune permission Internet), aucune dépendance cloud. Le chiffrement au repos n'est pas implémenté en v1 : limite connue, à planifier (Jetpack Security).
 
 ## 3. Modèle de données
 

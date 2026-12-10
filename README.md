@@ -4,7 +4,7 @@ Application Android d'assistance **en direct** pour un collaborateur qui conduit
 
 Elle transforme un questionnaire en copilote de séance :
 
-1. **transcrit la conversation au fil de l'eau** (reconnaissance vocale du système, français) ;
+1. **transcrit la conversation au fil de l'eau** (reconnaissance vocale **hors ligne** de l'appareil, français, Android 12+) ;
 2. **repère les questions abordées** et les passe en « évoquée », avec la **citation horodatée** qui l'a déclenchée ;
 3. **garde sous les yeux ce qui reste à poser**, section par section, avec la **relance à utiliser** quand un sujet n'a été qu'effleuré ;
 4. **produit le compte rendu** de séance : questions traitées avec leurs citations, questions non traitées, sujets à creuser, actions à suivre, transcription complète — partageable en PDF et en markdown.
@@ -23,7 +23,8 @@ est cliquable et rejoue une séance simulée.
 ## Principes
 
 - **L'humain garde la main.** L'application propose (question évoquée), le collaborateur valide (« répondue », « sans objet »). Toute détection est réversible et tracée.
-- **Tout reste sur l'appareil.** Audio, transcription et compte rendu sont écrits dans le stockage privé de l'application. Aucun serveur, aucun compte, aucune télémétrie.
+- **Tout reste sur l'appareil.** Audio, transcription et compte rendu sont écrits dans le stockage privé de l'application. La transcription utilise exclusivement le moteur de reconnaissance **hors ligne** de l'appareil (`EXTRA_PREFER_OFFLINE`, moteur local Android 12+) ; si l'appareil n'en propose pas, elle est désactivée et la saisie manuelle reste possible. L'application ne demande **aucune permission INTERNET** : aucun serveur, aucun compte, aucune télémétrie.
+- **Conservation limitée.** Les enregistrements audio et les comptes rendus sont purgés au-delà de 90 jours à l'ouverture de l'application (`Purge.RETENTION_JOURS`) ; « Effacer » supprime l'audio immédiatement.
 - **Traçabilité.** Chaque question porte l'heure, la citation exacte, le niveau de confiance et l'origine (auto ou manuel).
 
 ## Écrans
@@ -60,14 +61,24 @@ python3 tools/export_trames.py       # YAML → assets JSON de l'application
 ```bash
 export ANDROID_HOME=/chemin/vers/android-sdk
 ./gradlew assembleDebug     # APK de test
+# La signature release n'a aucun mot de passe par défaut : il faut les variables
+# d'environnement (le keystore reste hors du dépôt).
+export COPILOTECI_KEYSTORE_PASSWORD='…'   # jamais commité
+export COPILOTECI_KEY_PASSWORD='…'        # jamais commité
 ./gradlew assembleRelease   # APK signé (clé lue dans ~/.secrets/keystores-android/)
+```
+
+Les tests unitaires (appariement, protections des décisions manuelles, chronomètre) :
+
+```bash
+./gradlew testDebugUnitTest
 ```
 
 L'APK de production est publié dans les [releases](../../releases).
 
 ## Feuille de route
 
-- **v1.1** : moteur de transcription locale whisper.cpp (comme `transcripto-stream`) en remplacement du moteur système, pour un fonctionnement entièrement hors ligne.
+- **v1.1** : moteur de transcription locale whisper.cpp embarqué (comme `transcripto-stream`) pour s'affranchir du moteur hors ligne du système et fonctionner sur Android 8 à 11.
 - **v1.2** : deuxième niveau d'appariement (embeddings locaux) pour détecter une réponse formulée sans les mots-clés de la trame, et arbitrage par un modèle local.
 - **v1.3** : trames ventes, stocks et immobilisations ; reprise d'une séance interrompue ; historique des séances par dossier.
 - **v2** : distribution des trames depuis le cabinet, sans republier l'application.
