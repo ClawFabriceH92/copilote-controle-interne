@@ -93,7 +93,7 @@ object Rapport {
         "%dh%02d".format(secondes / 3600, (secondes % 3600) / 60)
 
     fun nomFichier(vm: SeanceViewModel): String {
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
+        val date = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.FRANCE).format(Date())
         val dossier = vm.dossier.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
         return "compte-rendu-${dossier.ifBlank { "seance" }}-$date"
     }
@@ -155,7 +155,9 @@ object Rapport {
     fun partager(context: Context, sujet: String, fichiers: List<File>) {
         val uris = fichiers.map { uri(context, it) }
         val intention = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = if (fichiers.any { it.extension == "pdf" }) "application/pdf" else "text/plain"
+            // Un PDF et un markdown : "*/*" est le seul type qui laisse passer les deux
+            // (Gmail/Outlook filtrant sur "application/pdf" perdent le .md).
+            type = "*/*"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             putExtra(Intent.EXTRA_SUBJECT, sujet)
             putExtra(Intent.EXTRA_TEXT, sujet)

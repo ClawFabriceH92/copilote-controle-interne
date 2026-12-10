@@ -37,6 +37,9 @@ jobs:
       - name: Compilation (debug)
         run: ./gradlew assembleDebug --no-daemon --console=plain
 
+      - name: Tests unitaires
+        run: ./gradlew testDebugUnitTest --no-daemon --console=plain
+
       - name: Compilation (release signée)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -45,6 +48,13 @@ jobs:
           COPILOTECI_KEY_ALIAS: ${{ secrets.COPILOTECI_KEY_ALIAS }}
           COPILOTECI_KEY_PASSWORD: ${{ secrets.COPILOTECI_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: Vérifier que l'APK release est signé
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "APK release signé introuvable (build non signé ?)"; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
 
       - name: Publication de la release
         if: startsWith(github.ref, 'refs/tags/v')

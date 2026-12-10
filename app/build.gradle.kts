@@ -33,14 +33,34 @@ android {
         resourceConfigurations += listOf("fr")
     }
 
+    // Aucun mot de passe n'est stocké dans le dépôt : la signature release exige
+    // COPILOTECI_KEYSTORE_PASSWORD et COPILOTECI_KEY_PASSWORD dans l'environnement.
     val ks = releaseKeystore()
-    if (ks != null) {
+    val storePass = System.getenv("COPILOTECI_KEYSTORE_PASSWORD")
+    val keyPass = System.getenv("COPILOTECI_KEY_PASSWORD")
+    val taches = gradle.startParameter.taskNames
+    val tachesRelease = taches.filter {
+        it.contains("Release") || it.substringAfterLast(':') in setOf("build", "assemble", "bundle")
+    }
+
+    if (tachesRelease.isNotEmpty()) {
+        check(ks != null) {
+            "Signature release impossible : keystore introuvable. " +
+                "Définir COPILOTECI_KEYSTORE_B64 ou placer le fichier dans ~/.secrets/keystores-android/."
+        }
+        check(!storePass.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+            "Signature release impossible : définir COPILOTECI_KEYSTORE_PASSWORD et " +
+                "COPILOTECI_KEY_PASSWORD dans l'environnement (aucun mot de passe par défaut)."
+        }
+    }
+
+    if (ks != null && !storePass.isNullOrBlank() && !keyPass.isNullOrBlank()) {
         signingConfigs {
             create("release") {
                 storeFile = ks
-                storePassword = System.getenv("COPILOTECI_KEYSTORE_PASSWORD") ?: "copiloteci2026"
+                storePassword = storePass
                 keyAlias = System.getenv("COPILOTECI_KEY_ALIAS") ?: "copiloteci"
-                keyPassword = System.getenv("COPILOTECI_KEY_PASSWORD") ?: "copiloteci2026"
+                keyPassword = keyPass
             }
         }
     }
@@ -49,7 +69,9 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            ks?.let { signingConfig = signingConfigs.getByName("release") }
+            if (ks != null && !storePass.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             isMinifyEnabled = false

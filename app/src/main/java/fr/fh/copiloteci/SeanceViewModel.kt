@@ -27,7 +27,17 @@ class SeanceViewModel : ViewModel() {
         private set
     var enregistrement by mutableStateOf(false)
         private set
+    var audioDisponible by mutableStateOf(false)
+        private set
     var transcriptionActive by mutableStateOf(false)
+        private set
+
+    /** Dernier incident de capture audio, à afficher à l'utilisateur (jamais de contenu de séance). */
+    var erreurAudio by mutableStateOf<String?>(null)
+        private set
+
+    /** Dernier incident de transcription, à afficher à l'utilisateur. */
+    var erreurTranscription by mutableStateOf<String?>(null)
         private set
 
     fun demarrer(nouvelle: Trame, dossierClient: String, participantsSaisis: String) {
@@ -40,15 +50,41 @@ class SeanceViewModel : ViewModel() {
         detections.clear()
         actions.clear()
         secondes = 0
+        enregistrement = false
+        audioDisponible = false
+        erreurAudio = null
+        erreurTranscription = null
+    }
+
+    /** À appeler dès que l'enregistreur a réellement démarré (ou non). */
+    fun activerCapture(disponible: Boolean) {
+        audioDisponible = disponible
+        enregistrement = disponible
+        erreurAudio = if (disponible) null
+        else "Aucun enregistrement audio : la preuve sonore de l'entretien ne sera pas conservée."
+    }
+
+    fun suspendre() {
+        if (!audioDisponible) return
+        enregistrement = false
+    }
+
+    fun reprendre() {
+        if (!audioDisponible) return
         enregistrement = true
     }
 
-    fun basculerEnregistrement() {
-        enregistrement = !enregistrement
+    fun signalerErreurAudio(message: String) {
+        erreurAudio = message
+    }
+
+    fun signalerErreurTranscription(message: String) {
+        erreurTranscription = message
     }
 
     fun activerTranscription(active: Boolean) {
         transcriptionActive = active
+        if (active) erreurTranscription = null
     }
 
     fun tic() {
@@ -77,7 +113,9 @@ class SeanceViewModel : ViewModel() {
         resultats.forEach { r ->
             detections += r
             val etat = etats[r.questionId] ?: Etat()
-            if (etat.statut != EtatQuestion.REPONDUE) {
+            // Une décision manuelle (répondue, sans objet) n'est jamais écrasée par le moteur :
+            // seules les questions encore ouvertes peuvent passer en « évoquée ».
+            if (etat.statut == EtatQuestion.A_POSER || etat.statut == EtatQuestion.EVOQUEE) {
                 etats[r.questionId] = etat.copy(
                     statut = EtatQuestion.EVOQUEE,
                     citation = Citation(r.extrait, horodatage(), r.confiance, "auto")
@@ -140,6 +178,9 @@ class SeanceViewModel : ViewModel() {
         actions.clear()
         secondes = 0
         enregistrement = false
+        audioDisponible = false
         transcriptionActive = false
+        erreurAudio = null
+        erreurTranscription = null
     }
 }

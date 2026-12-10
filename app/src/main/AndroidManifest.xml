@@ -2,7 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- La transcription est assurée uniquement par le moteur hors ligne de l'appareil.
+         Aucune permission INTERNET : aucune donnée d'entretien ne peut sortir de l'appareil. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -15,6 +22,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize">
